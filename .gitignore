@@ -1,7 +1,7 @@
 node_modules/
 build/
-dist/
-data/
+/dist/
+/data/
 coverage/
 .DS_Store
 *.log
