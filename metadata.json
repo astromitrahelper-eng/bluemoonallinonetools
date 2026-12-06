@@ -1,0 +1,6 @@
+{
+  "name": "BLUEMOON CK ENTERPRISES",
+  "description": "Your Digital World, All in One Place — 100+ AI, Image, PDF, Text, Developer, Calculator, SEO, Social Media, Business & Utility tools by BLUEMOON CK ENTERPRISES, Hojai, Assam.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

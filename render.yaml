@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: bluemoon-ck-enterprises
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_URL
+        value: https://blumoonckenterprise.org
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADMIN_PASSCODE
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
