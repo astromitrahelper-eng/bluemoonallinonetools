@@ -80,13 +80,17 @@ async function startServer(): Promise<void> {
     next();
   });
 
-  // Dynamic SEO endpoints: robots.txt & sitemap.xml
+  // Dynamic SEO & AdSense endpoints: robots.txt, ads.txt & sitemap.xml
   app.get('/robots.txt', (req, res) => {
     const db = getDb();
     const baseUrl = process.env.APP_URL || `https://${db.siteSettings.primaryDomain || req.get('host')}`;
     res.type('text/plain').send(
       `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml\n`
     );
+  });
+
+  app.get('/ads.txt', (_req, res) => {
+    res.type('text/plain').send('google.com, pub-1753273427496061, DIRECT, f08c47fec0942fa0\n');
   });
 
   app.get('/sitemap.xml', (req, res) => {
