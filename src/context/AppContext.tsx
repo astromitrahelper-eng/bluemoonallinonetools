@@ -1,6 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import { DICT, Lang } from '../data/i18n';
 import { CATEGORIES, TOOLS, ToolCategory, ToolItem } from '../data/tools';
+import {
+  addFirebaseHistoryEntry,
+  auth,
+  clearFirebaseHistory,
+  loadFirebaseUserData,
+  setFirebaseFavorite,
+  signInWithGooglePopup,
+  signOutFirebase,
+  syncFirebaseUserProfile,
+} from '../firebase';
 
 export interface UserProfile {
   id: string;
@@ -10,6 +21,8 @@ export interface UserProfile {
   bio: string;
   location: string;
   preferredLang: 'en' | 'as';
+  photoURL?: string;
+  authProvider?: 'google' | 'local';
   createdAt: string;
   lastLoginAt: string;
 }
@@ -98,6 +111,9 @@ interface AppContextValue {
   goBack: () => void;
   user: UserProfile | null;
   token: string | null;
+  firebaseUid: string | null;
+  authReady: boolean;
+  loginWithGoogle: () => Promise<void>;
   setAuthSession: (token: string, user: UserProfile) => void;
   updateUserLocal: (user: UserProfile) => void;
   logout: () => void;
@@ -171,6 +187,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [navDepth, setNavDepth] = useState(0);
   // Token strictly held in React memory (never persisted to localStorage/sessionStorage)
   const [token, setToken] = useState<string | null>(null);
+  const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
@@ -291,9 +309,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [token]);
 
+  const langRef = useRef<Lang>(lang);
+  langRef.current = lang;
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setFirebaseUid(null);
+        setAuthReady(true);
+        return;
+      }
+      setFirebaseUid(fbUser.uid);
+      try {
+        const profile = await syncFirebaseUserProfile(fbUser, langRef.current);
+        const fbData = await loadFirebaseUserData(fbUser.uid);
+        setUser({
+          id: profile.uid,
+          name: profile.name,
+          email: profile.email,
+          role: 'user',
+          bio: profile.bio,
+          location: profile.location,
+          preferredLang: profile.preferredLang,
+          photoURL: profile.photoURL,
+          authProvider: 'google',
+          createdAt: profile.createdAt,
+          lastLoginAt: new Date().toISOString(),
+        });
+        setFavorites(fbData.favorites);
+        setHistory(fbData.history);
+      } catch (err) {
+        console.error('Firebase profile sync failed:', err);
+      } finally {
+        setAuthReady(true);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  const loginWithGoogle = useCallback(async () => {
+    const fbUser = await signInWithGooglePopup();
+    setFirebaseUid(fbUser.uid);
+    const profile = await syncFirebaseUserProfile(fbUser, langRef.current);
+    const fbData = await loadFirebaseUserData(fbUser.uid);
+    setToken(null);
+    setUser({
+      id: profile.uid,
+      name: profile.name,
+      email: profile.email,
+      role: 'user',
+      bio: profile.bio,
+      location: profile.location,
+      preferredLang: profile.preferredLang,
+      photoURL: profile.photoURL,
+      authProvider: 'google',
+      createdAt: profile.createdAt,
+      lastLoginAt: new Date().toISOString(),
+    });
+    setFavorites(fbData.favorites);
+    setHistory(fbData.history);
+  }, []);
+
   const setAuthSession = useCallback((nextToken: string, nextUser: UserProfile) => {
     setToken(nextToken);
-    setUser(nextUser);
+    setUser({ ...nextUser, authProvider: 'local' });
     if (nextUser.preferredLang === 'as' || nextUser.preferredLang === 'en') {
       setLang(nextUser.preferredLang);
     }
@@ -311,7 +390,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     setToken(null);
+    setFirebaseUid(null);
     setUser(null);
+    signOutFirebase().catch(() => {});
     try {
       const savedFavs = localStorage.getItem('bmck_guest_favs');
       setFavorites(savedFavs ? JSON.parse(savedFavs) : []);
@@ -325,6 +406,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleFavorite = useCallback(
     async (toolSlug: string) => {
+      if (firebaseUid) {
+        const exists = favorites.includes(toolSlug);
+        const next = exists ? favorites.filter((s) => s !== toolSlug) : [toolSlug, ...favorites];
+        setFavorites(next);
+        try {
+          await setFirebaseFavorite(firebaseUid, toolSlug, !exists);
+        } catch (err) {
+          setFavorites(favorites);
+          throw err;
+        }
+        return;
+      }
       if (token) {
         try {
           const res = await fetch('/api/user/favorites', {
@@ -357,7 +450,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [token]
+    [firebaseUid, favorites, token]
   );
 
   const recordToolUse = useCallback(
@@ -370,7 +463,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       setHistory((prev) => {
         const next = [item, ...prev.filter((h) => !(h.toolSlug === toolSlug && h.summary === summary))].slice(0, 50);
-        if (!token) {
+        if (!token && !firebaseUid) {
           try {
             localStorage.setItem('bmck_guest_history', JSON.stringify(next));
           } catch {
@@ -379,6 +472,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
+
+      if (firebaseUid) {
+        addFirebaseHistoryEntry(firebaseUid, toolSlug, summary).catch(() => {});
+      }
 
       fetch('/api/track-usage', {
         method: 'POST',
@@ -389,11 +486,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ toolSlug, summary }),
       }).catch(() => {});
     },
-    [token]
+    [token, firebaseUid]
   );
 
   const clearHistory = useCallback(async () => {
     setHistory([]);
+    if (firebaseUid) {
+      await clearFirebaseHistory(firebaseUid).catch(() => {});
+      return;
+    }
     if (token) {
       await fetch('/api/user/history', {
         method: 'DELETE',
@@ -406,7 +507,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // ignore
       }
     }
-  }, [token]);
+  }, [token, firebaseUid]);
 
   const categories = useMemo<ToolCategory[]>(() => {
     return CATEGORIES.map((cat) => {
@@ -518,6 +619,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     goBack,
     user,
     token,
+    firebaseUid,
+    authReady,
+    loginWithGoogle,
     setAuthSession,
     updateUserLocal,
     logout,

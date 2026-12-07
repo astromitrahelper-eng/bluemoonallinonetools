@@ -5,6 +5,7 @@
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Layout } from './components/Layout';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './pages/HomePage';
 import { AllToolsPage, CategoriesPage, CategoryPage, ToolPage } from './pages/CatalogPages';
 import { AboutPage, ContactPage, FaqPage, HelpCenterPage } from './pages/InfoPages';
@@ -56,10 +57,12 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <Layout>
-        <AppRoutes />
-      </Layout>
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <Layout>
+          <AppRoutes />
+        </Layout>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

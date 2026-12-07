@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, Heart, History, Trash2, User as UserIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { updateFirebaseUserProfile } from '../firebase';
 
 export function UserDashboardPage() {
   const { lang, t, user, favorites, history, tools, navigate } = useApp();
@@ -114,7 +115,7 @@ export function UserDashboardPage() {
 }
 
 export function UserProfilePage() {
-  const { user, token, updateUserLocal, navigate, logout } = useApp();
+  const { user, token, firebaseUid, updateUserLocal, setLang, navigate, logout } = useApp();
   const [name, setName] = useState(user?.name || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [location, setLocation] = useState(user?.location || '');
@@ -124,7 +125,7 @@ export function UserProfilePage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  if (!user || !token) {
+  if (!user) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
         <UserIcon className="w-10 h-10 mx-auto text-blue-700" />
@@ -140,6 +141,17 @@ export function UserProfilePage() {
     e.preventDefault();
     setMsg(null);
     setErr(null);
+    if (firebaseUid) {
+      try {
+        await updateFirebaseUserProfile(firebaseUid, { name, bio, location, preferredLang });
+        updateUserLocal({ ...user, name: name.trim().slice(0, 100) || user.name, bio: bio.trim().slice(0, 300), location: location.trim().slice(0, 100), preferredLang });
+        setLang(preferredLang);
+        setMsg('Profile synced to Firebase.');
+      } catch {
+        setErr('Could not update Firebase profile.');
+      }
+      return;
+    }
     const res = await fetch('/api/auth/profile', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -215,7 +227,7 @@ export function UserProfilePage() {
         </button>
       </form>
 
-      {user.id !== 'env-admin' && user.id !== 'claimed-admin' && (
+      {user.authProvider !== 'google' && user.id !== 'env-admin' && user.id !== 'claimed-admin' && (
         <form onSubmit={changePassword} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D172B] p-6 space-y-4">
           <h2 className="text-lg font-bold">Change Password</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

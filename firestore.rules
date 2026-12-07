@@ -1,0 +1,208 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'astromitrahelper@gmail.com'
+      );
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function hasParentUserAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'preferredLang', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'bio', 'location', 'preferredLang', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 100))
+        && data.preferredLang in ['en', 'as']
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role == 'user'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavoriteTool(data, userId, toolSlug) {
+      return data.keys().hasAll(['uid', 'toolSlug', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'toolSlug', 'createdAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.toolSlug is string
+        && isValidId(data.toolSlug)
+        && data.toolSlug.size() <= 100
+        && data.toolSlug == toolSlug
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data, userId) {
+      return data.keys().hasAll(['uid', 'toolSlug', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'toolSlug', 'summary', 'createdAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.toolSlug is string
+        && isValidId(data.toolSlug)
+        && data.toolSlug.size() <= 100
+        && data.summary is string
+        && data.summary.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().role == existing().role
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'bio', 'location', 'preferredLang', 'photoURL', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Isolated PII subcollection (email)
+      match /private/{infoId} {
+        allow get: if isValidId(userId) && isValidId(infoId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(infoId)
+          && infoId == 'info'
+          && isOwner(userId)
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && hasParentUserAfter(userId);
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(infoId)
+          && infoId == 'info'
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId)
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']))
+          );
+
+        allow delete: if isValidId(userId) && isValidId(infoId) && isAdmin();
+      }
+
+      // Per-user favorites subcollection
+      match /favorites/{toolSlug} {
+        allow get: if isValidId(userId) && isValidId(toolSlug) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(toolSlug)
+          && isOwner(userId)
+          && isValidFavoriteTool(incoming(), userId, toolSlug)
+          && incoming().createdAt == request.time
+          && hasParentUserAfter(userId);
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(toolSlug) && isVerified() && (isOwner(userId) || isAdmin());
+      }
+
+      // Per-user history subcollection
+      match /history/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidHistoryEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasParentUserAfter(userId);
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(entryId) && isVerified() && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Admin marker collection (read-only for owner, never client-writable)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}
