@@ -58,7 +58,10 @@ export function HomePage() {
 
   const popularTools = useMemo(() => tools.filter((item) => item.isPopular).slice(0, 8), [tools]);
   const featuredTools = useMemo(() => tools.filter((item) => item.isFeatured).slice(0, 6), [tools]);
-  const recentTools = useMemo(() => tools.filter((item) => item.isRecent).slice(0, 6), [tools]);
+  const recentTools = useMemo(
+    () => [...tools].filter((item) => item.isRecent).sort((a, b) => b.id - a.id).slice(0, 6),
+    [tools]
+  );
 
   const faqs = lang === 'as'
     ? [

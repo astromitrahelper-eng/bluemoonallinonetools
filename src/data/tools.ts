@@ -1025,6 +1025,19 @@ export const TOOLS: ToolItem[] = [
     descAs: 'ছ’চিয়েল প’ষ্টৰ বাবে ইউনিক’ড বোল্ড, ইটালিক আৰু পৰিষ্কাৰ ফৰ্মেটত লিখা সজাওক।',
     keywords: ['unicode', 'bold', 'italic', 'social'],
   },
+  {
+    id: 101,
+    slug: 'song-url-link-studio',
+    categoryId: 'social-media-tools',
+    nameEn: 'Song URL Player & Smart Music Link Studio',
+    nameAs: 'সংগীত URL প্লেয়াৰ আৰু স্মাৰ্ট লিংক ষ্টুডিঅ’',
+    descEn: 'Play direct MP3/audio URLs with speed & volume controls, create YouTube/Spotify/JioSaavn smart song cards, playlists, QR codes & shareable links.',
+    descAs: 'প্ৰত্যক্ষ MP3/অডিঅ’ URL বজাওক, YouTube/Spotify/JioSaavn স্মাৰ্ট গীতৰ লিংক কাৰ্ড, প্লেলিষ্ট, QR ক’ড আৰু যিকোনো প্লেটফৰ্মত শ্বেয়াৰযোগ্য লিংক বনাওক।',
+    keywords: ['song', 'music', 'audio', 'mp3', 'player', 'spotify', 'youtube', 'jiosaavn', 'playlist', 'smart link', 'url'],
+    isPopular: true,
+    isFeatured: true,
+    isRecent: true,
+  },
 
   // SECTION 9: BUSINESS TOOLS (81-90)
   {

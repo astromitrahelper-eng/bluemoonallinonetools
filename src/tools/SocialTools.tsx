@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CopyButton, DownloadTextButton, ProcessResetBar, ToolError } from '../components/ToolActions';
+import { SongLinkStudio } from './SongLinkStudio';
 
 interface CalendarEntry {
   id: string;
@@ -81,6 +82,10 @@ export function SocialTools({ slug }: { slug: string }) {
       setLoading(false);
     }
   };
+
+  if (slug === 'song-url-link-studio') {
+    return <SongLinkStudio />;
+  }
 
   if (slug === 'content-calendar-planner') {
     const csv = ['Date,Platform,Topic,Status', ...entries.map((e) => `"${e.date}","${e.platform}","${e.topic.replace(/"/g, '""')}","${e.status}"`)].join('\n');
