@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DICT, Lang } from '../data/i18n';
 import { CATEGORIES, TOOLS, ToolCategory, ToolItem } from '../data/tools';
 
@@ -193,6 +193,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [categoryOverrides, setCategoryOverrides] = useState<CategoryOverrideMap>({});
   const [siteContent, setSiteContent] = useState<SiteContentData>(DEFAULT_CONTENT);
   const [siteSettings, setSiteSettings] = useState<SiteSettingsData>(DEFAULT_SETTINGS);
+  const lastTrackedPathRef = useRef<string | null>(null);
   const [ads, setAds] = useState<AdItem[]>([]);
   const [usageCounters, setUsageCounters] = useState<{ totalRuns: number; perTool: Record<string, number> }>({
     totalRuns: 0,
@@ -489,6 +490,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const canonical = document.querySelector('link[rel="canonical"]');
     if (canonical) {
       canonical.setAttribute('href', `https://${siteSettings.primaryDomain || 'blumoonckenterprise.org'}${path}`);
+    }
+
+    if (lastTrackedPathRef.current === null) {
+      lastTrackedPathRef.current = path;
+    } else if (lastTrackedPathRef.current !== path) {
+      lastTrackedPathRef.current = path;
+      const w = window as unknown as { gtag?: (...args: unknown[]) => void };
+      if (typeof w.gtag === 'function') {
+        w.gtag('event', 'page_view', {
+          page_path: path,
+          page_title: title,
+          page_location: window.location.href,
+        });
+      }
     }
   }, [path, lang, tools, categories, siteSettings.primaryDomain]);
 
