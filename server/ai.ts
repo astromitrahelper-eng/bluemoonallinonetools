@@ -1,13 +1,15 @@
 import { GoogleGenAI } from '@google/genai';
 
 let aiClient: GoogleGenAI | null = null;
+let cachedApiKey = '';
 
 function getAiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error('GEMINI_API_KEY is not configured on the server. Add your key in Settings > Secrets.');
   }
-  if (!aiClient) {
+  if (!aiClient || cachedApiKey !== apiKey) {
+    cachedApiKey = apiKey;
     aiClient = new GoogleGenAI({
       apiKey,
       httpOptions: {
@@ -18,6 +20,42 @@ function getAiClient(): GoogleGenAI {
     });
   }
   return aiClient;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err);
+  return (
+    raw.includes('503') ||
+    raw.includes('UNAVAILABLE') ||
+    raw.includes('high demand') ||
+    raw.includes('500') ||
+    raw.includes('INTERNAL') ||
+    raw.includes('429') ||
+    raw.includes('RESOURCE_EXHAUSTED') ||
+    raw.includes('ECONNRESET') ||
+    raw.includes('ETIMEDOUT')
+  );
+}
+
+function formatReadableAiError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (raw.includes('API_KEY_INVALID') || raw.includes('API key not valid') || raw.includes('PERMISSION_DENIED') || raw.includes('403')) {
+    return 'Your GEMINI_API_KEY appears invalid or lacks permission. Please verify the key in your server environment settings.';
+  }
+  if (raw.includes('503') || raw.includes('UNAVAILABLE') || raw.includes('high demand')) {
+    return 'Google Gemini AI is temporarily busy due to high demand. Please wait 10–15 seconds and click Generate again.';
+  }
+  if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
+    return 'AI request limit reached temporarily. Please wait a few seconds and try again.';
+  }
+  if (raw.includes('NOT_FOUND') || raw.includes('404')) {
+    return 'Requested AI model is currently unavailable. Please try again shortly.';
+  }
+  return raw.length > 260 ? 'The AI service encountered a temporary error. Please try again.' : raw;
 }
 
 export interface AiRunRequest {
@@ -81,9 +119,10 @@ const TOOL_SYSTEM_PROMPTS: Record<string, string> = {
     'You are a brand naming consultant. Generate 12 distinctive, memorable business name ideas with short taglines and domain-style handles.',
 };
 
+const MODEL_CANDIDATES = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+
 export async function runAiTool(req: AiRunRequest): Promise<{ output: string; model: string }> {
   const ai = getAiClient();
-  const model = 'gemini-4-hydrogen';
 
   const systemInstruction =
     req.options?.customPrompt ||
@@ -107,18 +146,36 @@ export async function runAiTool(req: AiRunRequest): Promise<{ output: string; mo
       ? `${details.join('\n')}\n\nUser Input:\n${req.input}`
       : req.input;
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: fullPrompt,
-    config: {
-      systemInstruction,
-    },
-  });
+  let lastError: unknown;
 
-  const text = response.text?.trim();
-  if (!text) {
-    throw new Error('The AI model returned an empty response. Please refine your prompt and try again.');
+  for (const model of MODEL_CANDIDATES) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: fullPrompt,
+          config: {
+            systemInstruction,
+          },
+        });
+
+        const text = response.text?.trim();
+        if (!text) {
+          throw new Error('The AI model returned an empty response. Please refine your prompt and try again.');
+        }
+
+        return { output: text, model };
+      } catch (err) {
+        lastError = err;
+        if (!isTransientError(err)) {
+          throw new Error(formatReadableAiError(err));
+        }
+        if (attempt === 0) {
+          await sleep(700);
+        }
+      }
+    }
   }
 
-  return { output: text, model };
+  throw new Error(formatReadableAiError(lastError));
 }
