@@ -642,7 +642,7 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const nextId = 101 + Object.values(db.toolOverrides).filter((t) => t.isCustom).length;
+    const nextId = TOOLS.length + 1 + Object.values(db.toolOverrides).filter((t) => t.isCustom).length;
     db.toolOverrides[slug] = {
       slug,
       id: nextId,

@@ -263,6 +263,16 @@ export function UtilityTools({ slug }: { slug: string }) {
           <div className="flex flex-col sm:flex-row gap-2">
             <input type="text" readOnly value={qrDecoded} placeholder="Scanned URL or text appears here..." className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#081020] px-3.5 py-2.5 text-sm font-mono" />
             <CopyButton text={qrDecoded} />
+            {/^(https?:|upi:|mailto:|tel:)/i.test(qrDecoded.trim()) && (
+              <a
+                href={qrDecoded.trim()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold"
+              >
+                Open Link
+              </a>
+            )}
           </div>
         </div>
       </div>
@@ -474,6 +484,44 @@ export function UtilityTools({ slug }: { slug: string }) {
           </div>
           <div className="rounded-lg p-4 text-slate-900 font-semibold border border-slate-200" style={{ backgroundColor: hexColor }}>
             Dark Text Contrast: {contrastBlack}:1 ({Number(contrastBlack) >= 4.5 ? 'WCAG AA Pass' : 'Low'})
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Shades & Complementary Palette (Click to Select)</p>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            {[0.65, 0.82, 1, 1.25, 1.5].map((factor, i) => {
+              const shade = `#${[r, g, b]
+                .map((c) => {
+                  const v = factor <= 1 ? Math.round(c * factor) : Math.round(c + (255 - c) * (factor - 1));
+                  return Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0');
+                })
+                .join('')}`;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setHexColor(shade)}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-left cursor-pointer hover:border-blue-600"
+                >
+                  <div className="h-8 rounded mb-1.5" style={{ backgroundColor: shade }} />
+                  <span className="text-[11px] font-mono font-semibold">{shade.toUpperCase()}</span>
+                </button>
+              );
+            })}
+            {(() => {
+              const comp = `#${[255 - r, 255 - g, 255 - b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setHexColor(comp)}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-left cursor-pointer hover:border-blue-600"
+                >
+                  <div className="h-8 rounded mb-1.5" style={{ backgroundColor: comp }} />
+                  <span className="text-[11px] font-mono font-semibold">COMP {comp.toUpperCase()}</span>
+                </button>
+              );
+            })()}
           </div>
         </div>
       </div>

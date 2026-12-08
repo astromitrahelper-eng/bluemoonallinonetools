@@ -485,6 +485,19 @@ export const TOOLS: ToolItem[] = [
     descAs: 'PDF ফাইলৰ শিৰোনাম, লেখক, বিষয় আৰু নিৰ্মাণ তাৰিখ চাওক বা সলনি কৰক।',
     keywords: ['metadata', 'author', 'title', 'pdf'],
   },
+  {
+    id: 102,
+    slug: 'pdf-crop-enhancer',
+    categoryId: 'pdf-tools',
+    nameEn: 'PDF Crop & Brightness Enhancer',
+    nameAs: 'PDF ক্ৰপ আৰু ব্ৰাইটনেছ এনহান্সাৰ',
+    descEn: 'Crop PDF margins with live visual preview, adjust brightness, contrast, scan cleanup, add watermarks & page numbers.',
+    descAs: 'লাইভ প্ৰিভিউসহ PDF মাৰ্জিন ক্ৰপ কৰক, ব্ৰাইটনেছ, কণ্ট্ৰাষ্ট, স্কেন চাফা কৰা, ৱাটাৰমাৰ্ক আৰু পৃষ্ঠা নম্বৰ যোগ দিয়ক।',
+    keywords: ['crop', 'brightness', 'contrast', 'enhance', 'scan', 'watermark', 'page numbers', 'pdf'],
+    isPopular: true,
+    isFeatured: true,
+    isRecent: true,
+  },
 
   // SECTION 4: TEXT TOOLS (31-40)
   {

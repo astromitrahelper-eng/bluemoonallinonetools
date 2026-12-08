@@ -525,7 +525,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const custom = Object.values(toolOverrides)
       .filter((o) => o.isCustom && o.enabled !== false)
       .map((o) => ({
-        id: o.id || 101,
+        id: o.id || 103,
         slug: o.slug,
         categoryId: o.categoryId || 'ai-tools',
         nameEn: o.nameEn || o.slug,

@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 let aiClient: GoogleGenAI | null = null;
 let cachedApiKey = '';
@@ -149,6 +149,7 @@ export async function runAiTool(req: AiRunRequest): Promise<{ output: string; mo
   let lastError: unknown;
 
   for (const model of MODEL_CANDIDATES) {
+    const thinkingLevel = model === 'gemini-4-hydrogen' ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const response = await ai.models.generateContent({
@@ -156,6 +157,7 @@ export async function runAiTool(req: AiRunRequest): Promise<{ output: string; mo
           contents: fullPrompt,
           config: {
             systemInstruction,
+            thinkingConfig: { thinkingLevel },
           },
         });
 
@@ -171,7 +173,7 @@ export async function runAiTool(req: AiRunRequest): Promise<{ output: string; mo
           throw new Error(formatReadableAiError(err));
         }
         if (attempt === 0) {
-          await sleep(700);
+          await sleep(1000);
         }
       }
     }
