@@ -146,29 +146,32 @@ export async function syncFirebaseUserProfile(
   const safePhoto = (fbUser.photoURL || '').trim().slice(0, 500);
 
   if (!snap.exists()) {
-    const batch = writeBatch(db);
-    batch.set(userRef, {
-      uid,
-      name: fallbackName,
-      bio: '',
-      location: 'Assam, India',
-      preferredLang: defaultLang,
-      photoURL: safePhoto,
-      role: 'user',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    if (safeEmail) {
-      batch.set(privateRef, {
+    try {
+      await setDoc(userRef, {
         uid,
-        email: safeEmail,
+        name: fallbackName,
+        bio: '',
+        location: 'Assam, India',
+        preferredLang: defaultLang,
+        photoURL: safePhoto,
+        role: 'user',
+        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-    }
-    try {
-      await batch.commit();
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `${userPath} & ${privatePath}`);
+      handleFirestoreError(error, OperationType.CREATE, userPath);
+    }
+
+    if (safeEmail) {
+      try {
+        await setDoc(privateRef, {
+          uid,
+          email: safeEmail,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, privatePath);
+      }
     }
     return {
       uid,

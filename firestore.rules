@@ -43,10 +43,6 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
 
-    function hasParentUserAfter(userId) {
-      return existsAfter(/databases/$(database)/documents/users/$(userId));
-    }
-
     // --- Entity Validation Blueprints ---
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'name', 'preferredLang', 'role', 'createdAt', 'updatedAt'])
@@ -143,7 +139,7 @@ service cloud.firestore {
           && isOwner(userId)
           && isValidPrivateInfo(incoming(), userId)
           && incoming().updatedAt == request.time
-          && hasParentUserAfter(userId);
+          && hasParentUser(userId);
 
         allow update: if isVerified()
           && isValidId(userId)
@@ -172,7 +168,7 @@ service cloud.firestore {
           && isOwner(userId)
           && isValidFavoriteTool(incoming(), userId, toolSlug)
           && incoming().createdAt == request.time
-          && hasParentUserAfter(userId);
+          && hasParentUser(userId);
 
         allow update: if false;
 
@@ -190,7 +186,7 @@ service cloud.firestore {
           && isOwner(userId)
           && isValidHistoryEntry(incoming(), userId)
           && incoming().createdAt == request.time
-          && hasParentUserAfter(userId);
+          && hasParentUser(userId);
 
         allow update: if false;
 
