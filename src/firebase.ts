@@ -15,12 +15,12 @@ import {
   getDocs,
   getFirestore,
   limit,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -240,7 +240,11 @@ export async function loadFirebaseUserData(uid: string): Promise<{
 
   let favDocs;
   try {
-    const favQ = query(collection(db, 'users', uid, 'favorites'), limit(120));
+    const favQ = query(
+      collection(db, 'users', uid, 'favorites'),
+      where('uid', '==', uid),
+      limit(120)
+    );
     favDocs = await getDocs(favQ);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, favPath);
@@ -250,7 +254,7 @@ export async function loadFirebaseUserData(uid: string): Promise<{
   try {
     const histQ = query(
       collection(db, 'users', uid, 'history'),
-      orderBy('createdAt', 'desc'),
+      where('uid', '==', uid),
       limit(50)
     );
     histDocs = await getDocs(histQ);
@@ -262,19 +266,21 @@ export async function loadFirebaseUserData(uid: string): Promise<{
     .map((d) => String(d.data().toolSlug || d.id))
     .filter(Boolean);
 
-  const history = histDocs.docs.map((d) => {
-    const data = d.data();
-    const createdAt =
-      data.createdAt instanceof Timestamp
-        ? data.createdAt.toDate().toISOString()
-        : new Date().toISOString();
-    return {
-      id: d.id,
-      toolSlug: String(data.toolSlug || ''),
-      summary: String(data.summary || ''),
-      createdAt,
-    };
-  });
+  const history = histDocs.docs
+    .map((d) => {
+      const data = d.data();
+      const createdAt =
+        data.createdAt instanceof Timestamp
+          ? data.createdAt.toDate().toISOString()
+          : new Date().toISOString();
+      return {
+        id: d.id,
+        toolSlug: String(data.toolSlug || ''),
+        summary: String(data.summary || ''),
+        createdAt,
+      };
+    })
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
   return { favorites, history };
 }
@@ -331,7 +337,11 @@ export async function addFirebaseHistoryEntry(
 export async function clearFirebaseHistory(uid: string): Promise<void> {
   const path = `users/${uid}/history`;
   try {
-    const q = query(collection(db, 'users', uid, 'history'), limit(50));
+    const q = query(
+      collection(db, 'users', uid, 'history'),
+      where('uid', '==', uid),
+      limit(50)
+    );
     const snap = await getDocs(q);
     if (snap.empty) return;
     const batch = writeBatch(db);
