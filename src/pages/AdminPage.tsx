@@ -85,6 +85,7 @@ export function AdminPage() {
   const [affCategoryTag, setAffCategoryTag] = useState('Shop Gear');
   const [affDescEn, setAffDescEn] = useState('');
   const [affPriceNote, setAffPriceNote] = useState('');
+  const [affImageUrl, setAffImageUrl] = useState('');
   const [affUrl, setAffUrl] = useState('');
   const [affCta, setAffCta] = useState('Check Price');
   const [affPlacement, setAffPlacement] = useState<'all' | 'business' | 'pdf-image' | 'home'>('all');
@@ -780,6 +781,7 @@ export function AdminPage() {
                   categoryTag: affCategoryTag,
                   descriptionEn: affDescEn,
                   priceNote: affPriceNote,
+                  imageUrl: affImageUrl,
                   affiliateUrl: affUrl,
                   ctaText: affCta,
                   placement: affPlacement,
@@ -792,6 +794,7 @@ export function AdminPage() {
               setAffTitleAs('');
               setAffDescEn('');
               setAffPriceNote('');
+              setAffImageUrl('');
               setAffUrl('');
               await refreshBootstrap();
               await fetchOverview();
@@ -819,6 +822,7 @@ export function AdminPage() {
               </select>
               <input type="url" required value={affUrl} onChange={(e) => setAffUrl(e.target.value)} placeholder="Full Affiliate URL (https://...)" className="sm:col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono" />
               <input type="text" value={affCta} onChange={(e) => setAffCta(e.target.value)} placeholder="Button Label (Check Price)" className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
+              <input type="text" value={affImageUrl} onChange={(e) => setAffImageUrl(e.target.value)} placeholder="Product Image URL (optional)" className="sm:col-span-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono" />
               <input type="text" value={affDescEn} onChange={(e) => setAffDescEn(e.target.value)} placeholder="Short helpful description (e.g. Prints 3-inch GST shop bills fast)" className="sm:col-span-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
             </div>
             <button type="submit" className="px-4 py-2 rounded-lg bg-blue-700 text-white text-xs font-semibold cursor-pointer">

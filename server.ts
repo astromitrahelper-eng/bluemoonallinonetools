@@ -874,6 +874,8 @@ async function startServer(): Promise<void> {
     const descriptionEn = sanitizeShortText(req.body?.descriptionEn, 260);
     const descriptionAs = sanitizeShortText(req.body?.descriptionAs, 260) || descriptionEn;
     const priceNote = sanitizeShortText(req.body?.priceNote, 40);
+    const rawImageUrl = sanitizeShortText(req.body?.imageUrl, 500);
+    const imageUrl = rawImageUrl && isSafeHttpUrl(rawImageUrl) ? rawImageUrl : undefined;
     const affiliateUrl = sanitizeShortText(req.body?.affiliateUrl, 500);
     const ctaText = sanitizeShortText(req.body?.ctaText, 40) || 'Check Price';
     const rawPlacement = req.body?.placement;
@@ -897,6 +899,7 @@ async function startServer(): Promise<void> {
       descriptionEn,
       descriptionAs,
       priceNote,
+      ...(imageUrl ? { imageUrl } : {}),
       affiliateUrl,
       ctaText,
       placement: placement as 'all' | 'business' | 'pdf-image' | 'home',
@@ -922,6 +925,9 @@ async function startServer(): Promise<void> {
     if (typeof req.body?.storeName === 'string') item.storeName = sanitizeShortText(req.body.storeName, 60);
     if (typeof req.body?.descriptionEn === 'string') item.descriptionEn = sanitizeShortText(req.body.descriptionEn, 260);
     if (typeof req.body?.priceNote === 'string') item.priceNote = sanitizeShortText(req.body.priceNote, 40);
+    if (typeof req.body?.imageUrl === 'string' && isSafeHttpUrl(req.body.imageUrl)) {
+      item.imageUrl = sanitizeShortText(req.body.imageUrl, 500);
+    }
     if (
       typeof req.body?.affiliateUrl === 'string' &&
       isSafeHttpUrl(req.body.affiliateUrl) &&
