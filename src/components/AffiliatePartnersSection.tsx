@@ -91,7 +91,7 @@ function StudioCameraVisual({ variant }: { variant: 'mirrorless-zoom' | 'dslr-te
   );
 }
 
-function ProductMedia({ item, title }: { item: AffiliatePartnerItem; title: string }) {
+export function ProductMedia({ item, title }: { item: AffiliatePartnerItem; title: string }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   if (item.imageUrl && !imgFailed) {
@@ -128,16 +128,21 @@ function ProductMedia({ item, title }: { item: AffiliatePartnerItem; title: stri
 export function AffiliatePartnersSection({ context, categoryId }: AffiliatePartnersSectionProps) {
   const { lang, affiliates, navigate } = useApp();
 
-  const matching = affiliates.filter((item) => {
-    if (!item.active) return false;
+  const matching = React.useMemo(() => {
+    const active = affiliates.filter((item) => item.active);
     if (context === 'home') {
-      return item.placement === 'all' || item.placement === 'home';
+      return active.filter((item) => item.placement === 'all' || item.placement === 'home');
     }
-    if (item.placement === 'all') return true;
-    if (item.placement === 'business' && categoryId === 'business-tools') return true;
-    if (item.placement === 'pdf-image' && (categoryId === 'pdf-tools' || categoryId === 'image-tools')) return true;
-    return false;
-  });
+    const prioritized = active.filter((item) => {
+      if (item.placement === 'all') return true;
+      if (item.placement === 'business' && categoryId === 'business-tools') return true;
+      if (item.placement === 'pdf-image' && (categoryId === 'pdf-tools' || categoryId === 'image-tools')) return true;
+      return false;
+    });
+    const seen = new Set(prioritized.map((p) => p.id));
+    const extras = active.filter((item) => !seen.has(item.id));
+    return [...prioritized, ...extras].slice(0, 3);
+  }, [affiliates, context, categoryId]);
 
   if (matching.length === 0) return null;
 

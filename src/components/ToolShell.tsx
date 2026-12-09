@@ -1,11 +1,11 @@
 import React from 'react';
-import { ArrowLeft, Heart, Info } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Heart, Info } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CATEGORY_PHOTOS } from '../data/categoryMedia';
 import { ToolItem } from '../data/tools';
 import { CategoryIcon } from './CategoryIcon';
 import { ShareBar } from './ShareBar';
-import { AffiliatePartnersSection } from './AffiliatePartnersSection';
+import { AffiliatePartnersSection, ProductMedia } from './AffiliatePartnersSection';
 
 interface ToolShellProps {
   tool: ToolItem;
@@ -13,11 +13,15 @@ interface ToolShellProps {
 }
 
 export function ToolShell({ tool, children }: ToolShellProps) {
-  const { lang, t, categories, tools, favorites, toggleFavorite, navigate, ads } = useApp();
+  const { lang, t, categories, tools, favorites, toggleFavorite, navigate, ads, affiliates } = useApp();
   const category = categories.find((c) => c.id === tool.categoryId);
   const isFav = favorites.includes(tool.slug);
   const related = tools.filter((item) => item.categoryId === tool.categoryId && item.slug !== tool.slug).slice(0, 6);
   const sidebarAd = ads.find((a) => a.placement === 'tool-sidebar' && a.active);
+  const sidebarAffiliate =
+    affiliates.find((a) => a.active && a.id === 'aff-sony-zv1f-vlogging-camera') ||
+    affiliates.find((a) => a.active && a.placement === 'home') ||
+    affiliates.find((a) => a.active);
 
   const name = lang === 'as' ? tool.nameAs : tool.nameEn;
   const desc = lang === 'as' ? tool.descAs : tool.descEn;
@@ -174,6 +178,54 @@ export function ToolShell({ tool, children }: ToolShellProps) {
               ))}
             </div>
           </div>
+
+          {!sidebarAd && sidebarAffiliate && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D172B] p-4 space-y-3">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+                <span>{lang === 'as' ? 'প্ৰম’শ্যনেল বিজ্ঞাপন · Affiliate' : 'Sponsored Ad · Partner'}</span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/disclaimer')}
+                  className="text-slate-500 dark:text-slate-400 hover:underline font-normal cursor-pointer"
+                >
+                  {lang === 'as' ? 'নীতি' : 'Info'}
+                </button>
+              </div>
+              <a
+                href={sidebarAffiliate.affiliateUrl}
+                target="_blank"
+                rel="sponsored noopener noreferrer"
+                onClick={() => fetch(`/api/affiliates/${sidebarAffiliate.id}/click`, { method: 'POST' }).catch(() => {})}
+                className="group block"
+              >
+                <ProductMedia
+                  item={sidebarAffiliate}
+                  title={lang === 'as' ? sidebarAffiliate.titleAs : sidebarAffiliate.titleEn}
+                />
+              </a>
+              <div className="space-y-1">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {sidebarAffiliate.storeName} · {sidebarAffiliate.categoryTag}
+                </p>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-2">
+                  {lang === 'as' ? sidebarAffiliate.titleAs : sidebarAffiliate.titleEn}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                  {lang === 'as' ? sidebarAffiliate.descriptionAs : sidebarAffiliate.descriptionEn}
+                </p>
+              </div>
+              <a
+                href={sidebarAffiliate.affiliateUrl}
+                target="_blank"
+                rel="sponsored noopener noreferrer"
+                onClick={() => fetch(`/api/affiliates/${sidebarAffiliate.id}/click`, { method: 'POST' }).catch(() => {})}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>{sidebarAffiliate.ctaText || (lang === 'as' ? 'মূল্য চাওক' : 'View on Amazon')}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
         </aside>
       </div>
     </div>
