@@ -13,7 +13,7 @@ import {
   verifySecret,
   verifyToken,
 } from './server/db.ts';
-import { runAiTool } from './server/ai.ts';
+import { runAiTool, runAssistantChat } from './server/ai.ts';
 import { CATEGORIES, TOOLS } from './src/data/tools.ts';
 
 dotenv.config();
@@ -271,6 +271,42 @@ async function startServer(): Promise<void> {
       res.json(result);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'AI service error occurred.';
+      res.status(502).json({ error: msg });
+    }
+  });
+
+  // Bilingual Help & Tool-Guide Chatbot Route
+  app.post('/api/chat', async (req, res) => {
+    const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+    const lang = req.body?.lang === 'as' ? 'as' : 'en';
+    const currentPath = sanitizeShortText(req.body?.currentPath, 160) || '/';
+
+    const messages = rawMessages
+      .slice(-14)
+      .map((item: unknown): { role: 'user' | 'assistant'; text: string } | null => {
+        const obj = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {};
+        const role = obj.role === 'assistant' ? 'assistant' : obj.role === 'user' ? 'user' : null;
+        const text = sanitizeShortText(obj.text, 4000);
+        return role && text ? { role: role as 'user' | 'assistant', text } : null;
+      })
+      .filter((m: { role: 'user' | 'assistant'; text: string } | null): m is { role: 'user' | 'assistant'; text: string } => m !== null);
+
+    if (messages.length === 0 || messages[messages.length - 1].role !== 'user') {
+      res.status(400).json({ error: 'Please enter a message before sending.' });
+      return;
+    }
+
+    const db = getDb();
+    try {
+      const result = await runAssistantChat({
+        messages,
+        lang,
+        currentPath,
+        toolOverrides: db.toolOverrides,
+      });
+      res.json(result);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to reach assistant service.';
       res.status(502).json({ error: msg });
     }
   });

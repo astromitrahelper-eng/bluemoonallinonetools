@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { HelpChatbot } from './HelpChatbot';
 
 const BRAND_EMBLEM_IMG = '/src/assets/images/bluemoon_emblem_icon_1795805138697.jpg';
 
@@ -623,6 +624,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
+
+      <HelpChatbot />
     </div>
   );
 }

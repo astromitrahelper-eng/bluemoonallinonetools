@@ -1,4 +1,6 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { CATEGORIES, TOOLS } from '../src/data/tools.ts';
+import type { ToolOverride } from './db.ts';
 
 let aiClient: GoogleGenAI | null = null;
 let cachedApiKey = '';
@@ -181,3 +183,126 @@ export async function runAiTool(req: AiRunRequest): Promise<{ output: string; mo
 
   throw new Error(formatReadableAiError(lastError));
 }
+
+export interface ChatMessageItem {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface AssistantChatRequest {
+  messages: ChatMessageItem[];
+  lang?: 'en' | 'as';
+  currentPath?: string;
+  toolOverrides?: Record<string, ToolOverride>;
+}
+
+function buildPlatformGuideCatalog(toolOverrides?: Record<string, ToolOverride>): string {
+  const categoryLines = CATEGORIES.map(
+    (c) => `${c.number}. ${c.nameEn} (${c.nameAs}) -> ${c.route} : ${c.descEn}`
+  );
+
+  const builtInTools = TOOLS.filter((t) => toolOverrides?.[t.slug]?.enabled !== false).map((t) => {
+    const ov = toolOverrides?.[t.slug];
+    const nameEn = ov?.nameEn || t.nameEn;
+    const nameAs = ov?.nameAs || t.nameAs;
+    const descEn = ov?.descEn || t.descEn;
+    return `- #${t.id} ${nameEn} (${nameAs}) [/tool/${t.slug}] (${t.categoryId}): ${descEn}`;
+  });
+
+  const customTools = Object.values(toolOverrides || {})
+    .filter((o) => o.isCustom && o.enabled !== false)
+    .map(
+      (o, i) =>
+        `- #${TOOLS.length + 1 + i} ${o.nameEn || o.slug} (${o.nameAs || o.nameEn || o.slug}) [/tool/${o.slug}] (${o.categoryId || 'ai-tools'}): ${o.descEn || ''}`
+    );
+
+  return [
+    'CATEGORIES (10 sections):',
+    ...categoryLines,
+    '',
+    'ALL AVAILABLE TOOLS:',
+    ...builtInTools,
+    ...customTools,
+  ].join('\n');
+}
+
+export async function runAssistantChat(
+  req: AssistantChatRequest
+): Promise<{ reply: string; model: string }> {
+  const ai = getAiClient();
+  const validMessages = req.messages
+    .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.text.trim().length > 0)
+    .slice(-14);
+
+  if (validMessages.length === 0 || validMessages[validMessages.length - 1].role !== 'user') {
+    throw new Error('Please enter a question to start chatting.');
+  }
+
+  const catalog = buildPlatformGuideCatalog(req.toolOverrides);
+  const currentPath = req.currentPath || '/';
+  const uiLangLabel = req.lang === 'as' ? 'Assamese (অসমীয়া)' : 'English';
+
+  const systemInstruction = [
+    'You are the helpful, friendly bilingual AI Assistant & Platform Guide for BLUEMOON CK ENTERPRISES (Official Website: blumoonckenterprise.org | Headquarters: Hojai, Assam, India, PIN 782428 | Support Email: blumoonckenterprise@gmail.com).',
+    'Your role is twofold:',
+    '1. Answer ANY general knowledge, business, shop-workflow, technical, or everyday question clearly and accurately.',
+    '2. Act as an expert guide for the BLUEMOON CK ENTERPRISES website: explain what each tool does, where to find it, and step-by-step how to use it.',
+    '',
+    'IMPORTANT RESPONSE RULES:',
+    `- Website UI language currently selected by user: ${uiLangLabel}.`,
+    '- Match the user’s language and script naturally! If the user writes in Assamese (অসমীয়া), reply in Assamese (অসমীয়া). If they write in Romanized Assamese (e.g., "pdf crop kot koribo pari"), reply in clear, friendly Romanized Assamese (or Assamese/English mix if clearer). If they write in English, reply in English.',
+    `- User is currently viewing page path: "${currentPath}". If they ask about "this tool" or "here", check if currentPath matches a tool or category below.`,
+    '- Whenever you recommend or point to a tool or category on this website, include a clickable Markdown link with the exact relative path, e.g. [Image to PDF](/tool/image-to-pdf) or [PDF Tools](/category/pdf-tools) or [All Tools](/tools).',
+    '- Key site pages: Home (/), All Tools Directory (/tools), Categories (/categories), Favorites (/favorites), Recent Tools (/recent), User Dashboard (/dashboard), About Us (/about), Contact Us (/contact), FAQ (/faq), Help Center (/help).',
+    '- Highlight key capabilities when relevant: All Image, PDF, Text, Developer, Calculator, and Business tools run 100% free and privately in the user browser; Image to PDF supports per-image or auto-synced crop, brightness, contrast, rotation, and crisp scan filters; Image Compressor supports target KB compression (20KB/50KB/100KB); Background Remover supports Edge Flood-Fill and Passport White/Studio Blue backgrounds; Invoice/GST Invoice supports saved shop defaults, shop logo, and scannable UPI QR payment codes.',
+    '- Keep replies clear, structured, concise, and practical (short paragraphs or numbered steps). Never invent fake tool URLs that are not in the catalog.',
+    '',
+    catalog,
+  ].join('\n');
+
+  const history = validMessages.slice(0, -1).map((m) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.text }],
+  }));
+  const latestUserMessage = validMessages[validMessages.length - 1].text;
+
+  let lastError: unknown;
+
+  for (const model of MODEL_CANDIDATES) {
+    const thinkingLevel = model === 'gemini-4-hydrogen' ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const chat = ai.chats.create({
+          model,
+          history,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel },
+          },
+        });
+
+        const response = await chat.sendMessage({
+          message: latestUserMessage,
+        });
+
+        const text = response.text?.trim();
+        if (!text) {
+          throw new Error('The assistant returned an empty response. Please try asking again.');
+        }
+
+        return { reply: text, model };
+      } catch (err) {
+        lastError = err;
+        if (!isTransientError(err)) {
+          throw new Error(formatReadableAiError(err));
+        }
+        if (attempt === 0) {
+          await sleep(1000);
+        }
+      }
+    }
+  }
+
+  throw new Error(formatReadableAiError(lastError));
+}
+
