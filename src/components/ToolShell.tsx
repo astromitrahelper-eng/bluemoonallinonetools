@@ -5,6 +5,7 @@ import { CATEGORY_PHOTOS } from '../data/categoryMedia';
 import { ToolItem } from '../data/tools';
 import { CategoryIcon } from './CategoryIcon';
 import { ShareBar } from './ShareBar';
+import { AffiliatePartnersSection } from './AffiliatePartnersSection';
 
 interface ToolShellProps {
   tool: ToolItem;
@@ -107,6 +108,7 @@ export function ToolShell({ tool, children }: ToolShellProps) {
             {children}
           </div>
           <ShareBar title={name} description={desc} path={`/tool/${tool.slug}`} kind="tool" />
+          <AffiliatePartnersSection context="tool" categoryId={tool.categoryId} />
         </div>
 
         {/* Sidebar: Category Visual, Optional Ad & Related Tools */}

@@ -75,8 +75,8 @@ export function TermsPage() {
 export function DisclaimerPage() {
   return (
     <PolicyShell
-      title="Disclaimer"
-      updated="November 2026"
+      title="Disclaimer & Affiliate Disclosure"
+      updated="December 2026"
       sections={[
         {
           h: '1. General Information & Calculations',
@@ -85,6 +85,14 @@ export function DisclaimerPage() {
         {
           h: '2. AI-Generated Outputs',
           p: 'AI Text, Translation, Study, and Social Media tools generate automated outputs that should be reviewed by the user for factual accuracy before publication.',
+        },
+        {
+          h: '3. Affiliate Links & Partner Recommendations',
+          p: 'As an Amazon Associate I earn from qualifying purchases. BLUEMOON CK ENTERPRISES (blumoonckenterprise.org) participates in affiliate marketing programs such as Amazon Associates India, Flipkart, and partner services. Links in our "Recommended Products & Partners" sections are affiliate links marked with rel="sponsored", meaning we may earn a small commission on qualifying purchases at zero additional cost to you.',
+        },
+        {
+          h: '4. External Merchant Responsibility',
+          p: 'All core digital tools on this platform remain free to use regardless of any partner recommendations. Product prices, availability, warranties, and shipping terms on third-party merchant websites are governed solely by those respective merchants.',
         },
       ]}
     />

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { DICT, Lang } from '../data/i18n';
+import { AffiliatePartnerItem, BUILT_IN_AFFILIATES } from '../data/affiliates';
 import { CATEGORIES, TOOLS, ToolCategory, ToolItem } from '../data/tools';
 import {
   addFirebaseHistoryEntry,
@@ -127,6 +128,7 @@ interface AppContextValue {
   siteContent: SiteContentData;
   siteSettings: SiteSettingsData;
   ads: AdItem[];
+  affiliates: AffiliatePartnerItem[];
   usageCounters: { totalRuns: number; perTool: Record<string, number> };
   refreshBootstrap: () => Promise<void>;
   refreshUserData: () => Promise<void>;
@@ -213,6 +215,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [siteSettings, setSiteSettings] = useState<SiteSettingsData>(DEFAULT_SETTINGS);
   const lastTrackedPathRef = useRef<string | null>(null);
   const [ads, setAds] = useState<AdItem[]>([]);
+  const [serverAffiliates, setServerAffiliates] = useState<AffiliatePartnerItem[]>([]);
   const [usageCounters, setUsageCounters] = useState<{ totalRuns: number; perTool: Record<string, number> }>({
     totalRuns: 0,
     perTool: {},
@@ -282,6 +285,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (data.siteContent) setSiteContent(data.siteContent);
       if (data.siteSettings) setSiteSettings(data.siteSettings);
       if (Array.isArray(data.ads)) setAds(data.ads);
+      if (Array.isArray(data.affiliates)) setServerAffiliates(data.affiliates);
       if (data.toolOverrides) setToolOverrides(data.toolOverrides);
       if (data.categoryOverrides) setCategoryOverrides(data.categoryOverrides);
       if (data.usageCounters) setUsageCounters(data.usageCounters);
@@ -608,6 +612,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [path, lang, tools, categories, siteSettings.primaryDomain]);
 
+  const affiliates = useMemo<AffiliatePartnerItem[]>(() => {
+    const map = new Map<string, AffiliatePartnerItem>();
+    for (const item of BUILT_IN_AFFILIATES) {
+      if (item.active) map.set(item.id, item);
+    }
+    for (const item of serverAffiliates) {
+      if (item.active) map.set(item.id, item);
+    }
+    return Array.from(map.values());
+  }, [serverAffiliates]);
+
   const value: AppContextValue = {
     lang,
     setLang,
@@ -635,6 +650,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     siteContent,
     siteSettings,
     ads,
+    affiliates,
     usageCounters,
     refreshBootstrap,
     refreshUserData,

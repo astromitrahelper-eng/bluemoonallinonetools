@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { AffiliatePartnerItem } from '../src/data/affiliates.ts';
 
 export interface StoredUser {
   id: string;
@@ -121,6 +122,7 @@ export interface DatabaseSchema {
   history: HistoryRecord[];
   contactMessages: ContactMessage[];
   ads: AdBanner[];
+  affiliates: AffiliatePartnerItem[];
   toolOverrides: Record<string, ToolOverride>;
   categoryOverrides: Record<string, CategoryOverride>;
   siteContent: SiteContent;
@@ -159,6 +161,7 @@ const DEFAULT_DB: DatabaseSchema = {
       createdAt: new Date().toISOString(),
     },
   ],
+  affiliates: [],
   toolOverrides: {},
   categoryOverrides: {},
   siteContent: {
@@ -228,6 +231,7 @@ function loadDb(): DatabaseSchema {
         ...DEFAULT_DB.usageCounters,
         ...(parsed.usageCounters || {}),
       },
+      affiliates: Array.isArray(parsed.affiliates) ? parsed.affiliates : [],
     };
   } catch {
     return structuredClone(DEFAULT_DB);

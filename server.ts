@@ -141,6 +141,7 @@ async function startServer(): Promise<void> {
       siteContent: db.siteContent,
       siteSettings: db.siteSettings,
       ads: db.siteSettings.enableAds ? db.ads.filter((a) => a.active) : [],
+      affiliates: db.affiliates.filter((a) => a.active),
       toolOverrides: db.toolOverrides,
       categoryOverrides: db.categoryOverrides,
       usageCounters: {
@@ -189,6 +190,17 @@ async function startServer(): Promise<void> {
     const ad = db.ads.find((a) => a.id === req.params.id);
     if (ad) {
       ad.clicks += 1;
+      saveDb();
+    }
+    res.json({ ok: true });
+  });
+
+  // Track affiliate link click
+  app.post('/api/affiliates/:id/click', (req, res) => {
+    const db = getDb();
+    const item = db.affiliates.find((a) => a.id === req.params.id);
+    if (item) {
+      item.clicks += 1;
       saveDb();
     }
     res.json({ ok: true });
@@ -642,6 +654,7 @@ async function startServer(): Promise<void> {
       users: db.users.map(toPublicUser),
       messages: db.contactMessages,
       ads: db.ads,
+      affiliates: db.affiliates,
       toolOverrides: db.toolOverrides,
       categoryOverrides: db.categoryOverrides,
       siteContent: db.siteContent,
@@ -848,6 +861,81 @@ async function startServer(): Promise<void> {
   app.delete('/api/admin/ads/:id', requireAdmin, (req, res) => {
     const db = getDb();
     db.ads = db.ads.filter((a) => a.id !== req.params.id);
+    saveDb();
+    res.json({ ok: true });
+  });
+
+  // Admin Affiliate Links CRUD
+  app.post('/api/admin/affiliates', requireAdmin, (req, res) => {
+    const titleEn = sanitizeShortText(req.body?.titleEn, 120);
+    const titleAs = sanitizeShortText(req.body?.titleAs, 120) || titleEn;
+    const storeName = sanitizeShortText(req.body?.storeName, 60) || 'Partner Store';
+    const categoryTag = sanitizeShortText(req.body?.categoryTag, 60) || 'Shop Gear';
+    const descriptionEn = sanitizeShortText(req.body?.descriptionEn, 260);
+    const descriptionAs = sanitizeShortText(req.body?.descriptionAs, 260) || descriptionEn;
+    const priceNote = sanitizeShortText(req.body?.priceNote, 40);
+    const affiliateUrl = sanitizeShortText(req.body?.affiliateUrl, 500);
+    const ctaText = sanitizeShortText(req.body?.ctaText, 40) || 'Check Price';
+    const rawPlacement = req.body?.placement;
+    const placement =
+      rawPlacement === 'business' || rawPlacement === 'pdf-image' || rawPlacement === 'home'
+        ? rawPlacement
+        : 'all';
+
+    if (!titleEn || !isSafeHttpUrl(affiliateUrl) || affiliateUrl.startsWith('/')) {
+      res.status(400).json({ error: 'Valid product title and full http:// or https:// affiliate URL are required.' });
+      return;
+    }
+
+    const db = getDb();
+    const item = {
+      id: crypto.randomUUID(),
+      titleEn,
+      titleAs,
+      storeName,
+      categoryTag,
+      descriptionEn,
+      descriptionAs,
+      priceNote,
+      affiliateUrl,
+      ctaText,
+      placement: placement as 'all' | 'business' | 'pdf-image' | 'home',
+      active: req.body?.active !== false,
+      clicks: 0,
+      createdAt: new Date().toISOString(),
+    };
+    db.affiliates.unshift(item);
+    saveDb();
+    res.status(201).json({ affiliate: item });
+  });
+
+  app.patch('/api/admin/affiliates/:id', requireAdmin, (req, res) => {
+    const db = getDb();
+    const item = db.affiliates.find((a) => a.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Affiliate link not found.' });
+      return;
+    }
+    if (typeof req.body?.active === 'boolean') item.active = req.body.active;
+    if (typeof req.body?.titleEn === 'string') item.titleEn = sanitizeShortText(req.body.titleEn, 120);
+    if (typeof req.body?.titleAs === 'string') item.titleAs = sanitizeShortText(req.body.titleAs, 120);
+    if (typeof req.body?.storeName === 'string') item.storeName = sanitizeShortText(req.body.storeName, 60);
+    if (typeof req.body?.descriptionEn === 'string') item.descriptionEn = sanitizeShortText(req.body.descriptionEn, 260);
+    if (typeof req.body?.priceNote === 'string') item.priceNote = sanitizeShortText(req.body.priceNote, 40);
+    if (
+      typeof req.body?.affiliateUrl === 'string' &&
+      isSafeHttpUrl(req.body.affiliateUrl) &&
+      !req.body.affiliateUrl.startsWith('/')
+    ) {
+      item.affiliateUrl = sanitizeShortText(req.body.affiliateUrl, 500);
+    }
+    saveDb();
+    res.json({ affiliate: item });
+  });
+
+  app.delete('/api/admin/affiliates/:id', requireAdmin, (req, res) => {
+    const db = getDb();
+    db.affiliates = db.affiliates.filter((a) => a.id !== req.params.id);
     saveDb();
     res.json({ ok: true });
   });

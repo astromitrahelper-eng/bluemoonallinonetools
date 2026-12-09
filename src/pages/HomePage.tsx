@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ShareBar } from '../components/ShareBar';
+import { AffiliatePartnersSection } from '../components/AffiliatePartnersSection';
 import { CATEGORY_PHOTOS } from '../data/categoryMedia';
 
 const BRAND_LOGO_IMG = '/src/assets/images/bluemoon_brand_logo_org_1796568295729.jpg';
@@ -534,6 +535,8 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      <AffiliatePartnersSection context="home" />
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-14">
         <ShareBar

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Plus, Shield, Trash2 } from 'lucide-react';
 import { AdItem, SiteContentData, SiteSettingsData, useApp, UserProfile } from '../context/AppContext';
+import type { AffiliatePartnerItem } from '../data/affiliates';
 
 interface ContactMsg {
   id: string;
@@ -29,6 +30,7 @@ interface AdminOverview {
   users: UserProfile[];
   messages: ContactMsg[];
   ads: AdItem[];
+  affiliates?: AffiliatePartnerItem[];
   toolOverrides: Record<string, { slug: string; nameEn?: string; nameAs?: string; descEn?: string; enabled?: boolean; isCustom?: boolean }>;
   siteContent: SiteContentData;
   siteSettings: SiteSettingsData;
@@ -47,7 +49,7 @@ export function AdminPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
-  const [tab, setTab] = useState<'overview' | 'tools' | 'categories' | 'users' | 'messages' | 'ads' | 'content' | 'settings'>('overview');
+  const [tab, setTab] = useState<'overview' | 'tools' | 'categories' | 'users' | 'messages' | 'ads' | 'affiliates' | 'content' | 'settings'>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
@@ -75,6 +77,17 @@ export function AdminPage() {
   const [adPlacement, setAdPlacement] = useState<'home-top' | 'tool-sidebar' | 'footer-banner'>('home-top');
   const [adUrl, setAdUrl] = useState('/tools');
   const [adCta, setAdCta] = useState('Explore Now');
+
+  // Add Affiliate Link form
+  const [affTitleEn, setAffTitleEn] = useState('');
+  const [affTitleAs, setAffTitleAs] = useState('');
+  const [affStore, setAffStore] = useState('Amazon India');
+  const [affCategoryTag, setAffCategoryTag] = useState('Shop Gear');
+  const [affDescEn, setAffDescEn] = useState('');
+  const [affPriceNote, setAffPriceNote] = useState('');
+  const [affUrl, setAffUrl] = useState('');
+  const [affCta, setAffCta] = useState('Check Price');
+  const [affPlacement, setAffPlacement] = useState<'all' | 'business' | 'pdf-image' | 'home'>('all');
 
   // Content & Settings drafts
   const [contentDraft, setContentDraft] = useState<SiteContentData | null>(null);
@@ -253,6 +266,7 @@ export function AdminPage() {
     { id: 'users', label: 'Users' },
     { id: 'messages', label: `Messages (${overview?.stats.unreadMessages || 0})` },
     { id: 'ads', label: 'Advertisements' },
+    { id: 'affiliates', label: `Affiliates (${overview?.affiliates?.length || 0})` },
     { id: 'content', label: 'Website Content' },
     { id: 'settings', label: 'Settings' },
   ];
@@ -746,6 +760,122 @@ export function AdminPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6B: AFFILIATE LINKS & PARTNERS */}
+      {tab === 'affiliates' && overview && (
+        <div className="space-y-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const res = await fetch('/api/admin/affiliates', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({
+                  titleEn: affTitleEn,
+                  titleAs: affTitleAs || affTitleEn,
+                  storeName: affStore,
+                  categoryTag: affCategoryTag,
+                  descriptionEn: affDescEn,
+                  priceNote: affPriceNote,
+                  affiliateUrl: affUrl,
+                  ctaText: affCta,
+                  placement: affPlacement,
+                  active: true,
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok) return setActionErr(data.error || 'Could not save affiliate link.');
+              setAffTitleEn('');
+              setAffTitleAs('');
+              setAffDescEn('');
+              setAffPriceNote('');
+              setAffUrl('');
+              await refreshBootstrap();
+              await fetchOverview();
+              flashMsg('Affiliate partner link added.');
+            }}
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D172B] p-6 space-y-4"
+          >
+            <div>
+              <h2 className="text-lg font-bold">Add Recommended Shop Gear / Affiliate Link</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                All links automatically include rel=&quot;sponsored noopener noreferrer&quot; and affiliate disclosure for AdSense &amp; SEO compliance.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <input type="text" required value={affTitleEn} onChange={(e) => setAffTitleEn(e.target.value)} placeholder="Product / Partner Title (English)" className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
+              <input type="text" value={affTitleAs} onChange={(e) => setAffTitleAs(e.target.value)} placeholder="Product Title (Assamese, optional)" className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
+              <input type="text" value={affStore} onChange={(e) => setAffStore(e.target.value)} placeholder="Store Name (e.g. Amazon India)" className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
+              <input type="text" value={affCategoryTag} onChange={(e) => setAffCategoryTag(e.target.value)} placeholder="Tag (e.g. Thermal Printer, Hosting)" className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
+              <input type="text" value={affPriceNote} onChange={(e) => setAffPriceNote(e.target.value)} placeholder="Price / Offer note (e.g. ~₹2,499)" className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
+              <select value={affPlacement} onChange={(e) => setAffPlacement(e.target.value as typeof affPlacement)} className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm">
+                <option value="all">Home + Relevant Tools</option>
+                <option value="home">Home Page Only</option>
+                <option value="business">Business &amp; Billing Tools</option>
+                <option value="pdf-image">PDF &amp; Image Tools</option>
+              </select>
+              <input type="url" required value={affUrl} onChange={(e) => setAffUrl(e.target.value)} placeholder="Full Affiliate URL (https://...)" className="sm:col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono" />
+              <input type="text" value={affCta} onChange={(e) => setAffCta(e.target.value)} placeholder="Button Label (Check Price)" className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
+              <input type="text" value={affDescEn} onChange={(e) => setAffDescEn(e.target.value)} placeholder="Short helpful description (e.g. Prints 3-inch GST shop bills fast)" className="sm:col-span-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+              Save Affiliate Link
+            </button>
+          </form>
+
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D172B] divide-y divide-slate-200 dark:divide-slate-800">
+            {(!overview.affiliates || overview.affiliates.length === 0) ? (
+              <div className="p-6 text-sm text-slate-500">
+                No dynamic affiliate links saved yet. Add links above or share them in chat to include in your codebase.
+              </div>
+            ) : (
+              overview.affiliates.map((item) => (
+                <div key={item.id} className="p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-sm truncate">
+                      {item.titleEn} · <span className="font-mono text-xs text-blue-700 dark:text-blue-400">{item.storeName}</span>
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {item.categoryTag} · {item.placement} · Clicks: {item.clicks} · {item.affiliateUrl}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch(`/api/admin/affiliates/${item.id}`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                          body: JSON.stringify({ active: !item.active }),
+                        });
+                        await refreshBootstrap();
+                        await fetchOverview();
+                      }}
+                      className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer ${item.active ? 'bg-emerald-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}
+                    >
+                      {item.active ? 'Active' : 'Paused'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch(`/api/admin/affiliates/${item.id}`, {
+                          method: 'DELETE',
+                          headers: { Authorization: `Bearer ${token}` },
+                        });
+                        await refreshBootstrap();
+                        await fetchOverview();
+                      }}
+                      className="text-red-600 text-xs font-semibold cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
