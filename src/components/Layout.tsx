@@ -23,7 +23,23 @@ const BRAND_EMBLEM_IMG = '/src/assets/images/bluemoon_emblem_icon_1795805138697.
 export function Layout({ children }: { children: React.ReactNode }) {
   const { lang, setLang, theme, toggleTheme, t, path, navigate, goBack, user, logout, categories, siteContent, ads } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cookieNoticeVisible, setCookieNoticeVisible] = useState(() => {
+    try {
+      return localStorage.getItem('bmck_cookie_notice_v1') !== 'accepted';
+    } catch {
+      return false;
+    }
+  });
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
+
+  const dismissCookieNotice = () => {
+    setCookieNoticeVisible(false);
+    try {
+      localStorage.setItem('bmck_cookie_notice_v1', 'accepted');
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -624,6 +640,44 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
+
+      {cookieNoticeVisible && (
+        <div
+          role="region"
+          aria-label="Cookie and Advertising Notice"
+          className="fixed bottom-4 left-4 z-30 max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#0D172B]/95 backdrop-blur-md shadow-xl p-4 no-print"
+        >
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {lang === 'as'
+              ? 'আমি ভাষা, থীম আৰু বিনামূলীয়া সঁজুলি সমৰ্থনৰ বাবে কুকিজ আৰু Google AdSense বিজ্ঞাপন ব্যৱহাৰ কৰোঁ।'
+              : 'We use local storage and Google AdSense cookies to remember your preferences and keep all 100+ tools free.'}{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/privacy-policy')}
+              className="text-blue-700 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+            >
+              {lang === 'as' ? 'গোপনীয়তা নীতি' : 'Privacy Policy'}
+            </button>
+            {' · '}
+            <button
+              type="button"
+              onClick={() => navigate('/cookie-policy')}
+              className="text-blue-700 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+            >
+              {lang === 'as' ? 'কুকিজ নীতি' : 'Cookie Policy'}
+            </button>
+          </p>
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={dismissCookieNotice}
+              className="px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold cursor-pointer"
+            >
+              {lang === 'as' ? 'ঠিক আছে' : 'Got It'}
+            </button>
+          </div>
+        </div>
+      )}
 
       <HelpChatbot />
     </div>

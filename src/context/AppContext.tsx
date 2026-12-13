@@ -583,6 +583,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       title = 'Admin Dashboard – BLUEMOON CK ENTERPRISES';
     } else if (path === '/dashboard') {
       title = 'User Dashboard – BLUEMOON CK ENTERPRISES';
+    } else if (path === '/privacy-policy') {
+      title = 'Privacy Policy – BLUEMOON CK ENTERPRISES';
+      desc = 'Privacy Policy, Google AdSense advertising disclosures, and data protection practices for blumoonckenterprise.org.';
+    } else if (path === '/terms-and-conditions') {
+      title = 'Terms & Conditions – BLUEMOON CK ENTERPRISES';
+      desc = 'Terms of use, intellectual property, and service rules for BLUEMOON CK ENTERPRISES.';
+    } else if (path === '/disclaimer') {
+      title = 'Disclaimer & Affiliate Disclosure – BLUEMOON CK ENTERPRISES';
+      desc = 'General tool disclaimers and Amazon Associates affiliate disclosure for BLUEMOON CK ENTERPRISES.';
+    } else if (path === '/cookie-policy') {
+      title = 'Cookie Policy – BLUEMOON CK ENTERPRISES';
+      desc = 'Cookie, local storage, and Google AdSense ad-personalization management policy for blumoonckenterprise.org.';
+    } else if (path === '/refund-policy') {
+      title = 'Refund Policy – BLUEMOON CK ENTERPRISES';
+      desc = 'Free platform access and custom enterprise service refund terms for BLUEMOON CK ENTERPRISES.';
+    } else if (path === '/favorites') {
+      title = 'Saved Favorite Tools – BLUEMOON CK ENTERPRISES';
+    } else if (path === '/recent') {
+      title = 'Recently Used Tools – BLUEMOON CK ENTERPRISES';
+    } else if (path === '/login') {
+      title = 'Sign In – BLUEMOON CK ENTERPRISES';
+    } else if (path === '/register') {
+      title = 'Create Free Account – BLUEMOON CK ENTERPRISES';
     }
 
     document.title = title;

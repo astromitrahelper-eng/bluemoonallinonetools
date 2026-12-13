@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import express, { NextFunction, Request, Response } from 'express';
 import dotenv from 'dotenv';
@@ -85,7 +86,7 @@ async function startServer(): Promise<void> {
     const db = getDb();
     const baseUrl = process.env.APP_URL || `https://${db.siteSettings.primaryDomain || req.get('host')}`;
     res.type('text/plain').send(
-      `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml\n`
+      `User-agent: Mediapartners-Google\nAllow: /\n\nUser-agent: Googlebot\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nUser-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml\n`
     );
   });
 
@@ -1009,9 +1010,102 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const templateHtml = fs.existsSync(path.join(distDir, 'index.html'))
+      ? fs.readFileSync(path.join(distDir, 'index.html'), 'utf8')
+      : '';
+
+    const escapeHtml = (str: string) =>
+      str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      if (!templateHtml) {
+        res.sendFile(path.join(distDir, 'index.html'));
+        return;
+      }
+
+      const cleanPath = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
+      const db = getDb();
+      const domain = db.siteSettings.primaryDomain || 'blumoonckenterprise.org';
+      const canonicalUrl = `https://${domain}${cleanPath === '/' ? '/' : cleanPath}`;
+
+      let pageTitle = 'BLUEMOON CK ENTERPRISES – Your Digital World, All in One Place';
+      let pageDesc =
+        'Access 100 free online AI, Image, PDF, Text, Developer, Calculator, SEO, Social Media, Business & Utility tools at BLUEMOON CK ENTERPRISES.';
+      let pageSummary =
+        'BLUEMOON CK ENTERPRISES offers 100+ free bilingual (English & Assamese) digital utilities across AI, Image, PDF, Text, Developer, Calculator, SEO, Social Media, Business, and File tools.';
+
+      if (cleanPath.startsWith('/tool/')) {
+        const slug = cleanPath.replace('/tool/', '');
+        const tool = TOOLS.find((t) => t.slug === slug);
+        if (tool) {
+          pageTitle = `${tool.nameEn} – BLUEMOON CK ENTERPRISES`;
+          pageDesc = tool.descEn;
+          pageSummary = `${tool.nameEn}: ${tool.descEn} Free online tool in English and Assamese.`;
+        }
+      } else if (cleanPath.startsWith('/category/')) {
+        const slug = cleanPath.replace('/category/', '');
+        const cat = CATEGORIES.find((c) => c.slug === slug);
+        if (cat) {
+          pageTitle = `${cat.nameEn} – BLUEMOON CK ENTERPRISES`;
+          pageDesc = cat.descEn;
+          pageSummary = `${cat.nameEn}: ${cat.descEn}`;
+        }
+      } else if (cleanPath === '/tools') {
+        pageTitle = 'All 100 Digital & AI Tools – BLUEMOON CK ENTERPRISES';
+      } else if (cleanPath === '/categories') {
+        pageTitle = '10 Tool Categories & 100 Subcategories – BLUEMOON CK ENTERPRISES';
+      } else if (cleanPath === '/about') {
+        pageTitle = 'About Us – BLUEMOON CK ENTERPRISES (Hojai, Assam)';
+        pageDesc = 'Learn about BLUEMOON CK ENTERPRISES in Hojai, Assam, India – creator of 100 free bilingual digital tools.';
+      } else if (cleanPath === '/contact') {
+        pageTitle = 'Contact Us – BLUEMOON CK ENTERPRISES';
+        pageDesc = 'Contact BLUEMOON CK ENTERPRISES (blumoonckenterprise@gmail.com) in Hojai, Assam 782428, India.';
+      } else if (cleanPath === '/privacy-policy') {
+        pageTitle = 'Privacy Policy – BLUEMOON CK ENTERPRISES';
+        pageDesc = 'Privacy Policy, Google AdSense advertising cookies, and data protection practices for blumoonckenterprise.org.';
+        pageSummary = 'Read our Privacy Policy including local-first processing, Google AdSense advertising cookie disclosures, opt-out links, and contact details.';
+      } else if (cleanPath === '/terms-and-conditions') {
+        pageTitle = 'Terms & Conditions – BLUEMOON CK ENTERPRISES';
+        pageDesc = 'Terms and Conditions for using BLUEMOON CK ENTERPRISES online tools and services.';
+      } else if (cleanPath === '/disclaimer') {
+        pageTitle = 'Disclaimer & Affiliate Disclosure – BLUEMOON CK ENTERPRISES';
+        pageDesc = 'Tool disclaimers and Amazon Associates affiliate marketing disclosures for blumoonckenterprise.org.';
+      } else if (cleanPath === '/cookie-policy') {
+        pageTitle = 'Cookie Policy – BLUEMOON CK ENTERPRISES';
+        pageDesc = 'Cookie usage, local storage, and Google AdSense ad-personalization management policy.';
+      } else if (cleanPath === '/refund-policy') {
+        pageTitle = 'Refund Policy – BLUEMOON CK ENTERPRISES';
+        pageDesc = 'Free platform access and custom enterprise service refund terms for BLUEMOON CK ENTERPRISES.';
+      } else if (cleanPath === '/faq') {
+        pageTitle = 'FAQ – BLUEMOON CK ENTERPRISES';
+      } else if (cleanPath === '/help') {
+        pageTitle = 'Help Center – BLUEMOON CK ENTERPRISES';
+      }
+
+      const safeTitle = escapeHtml(pageTitle);
+      const safeDesc = escapeHtml(pageDesc);
+      const safeCanon = escapeHtml(canonicalUrl);
+      const safeSummary = escapeHtml(pageSummary);
+
+      const html = templateHtml
+        .replace(/<title>[^<]*<\/title>/, `<title>${safeTitle}</title>`)
+        .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/, `<meta name="description" content="${safeDesc}" />`)
+        .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/, `<meta property="og:title" content="${safeTitle}" />`)
+        .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/, `<meta property="og:description" content="${safeDesc}" />`)
+        .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/, `<meta property="og:url" content="${safeCanon}" />`)
+        .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/, `<link rel="canonical" href="${safeCanon}" />`)
+        .replace(
+          /<noscript>[\s\S]*?<\/noscript>/,
+          `<noscript><main style="max-width:960px;margin:2rem auto;padding:1rem;font-family:sans-serif;line-height:1.6;"><h1>${safeTitle}</h1><p>${safeSummary}</p><nav><a href="/">Home</a> · <a href="/tools">All 100 Tools</a> · <a href="/categories">Categories</a> · <a href="/about">About Us</a> · <a href="/contact">Contact Us</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/cookie-policy">Cookie Policy</a></nav></main></noscript>`
+        );
+
+      res.type('text/html').send(html);
     });
   }
 

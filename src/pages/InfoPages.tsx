@@ -298,7 +298,7 @@ export function ContactPage() {
               <div className="p-6 bg-gradient-to-br from-blue-50 to-slate-100 dark:from-slate-900 dark:to-[#081020] space-y-2">
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Hojai, Assam 782428, India</p>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Coordinates: 26.0029° N, 92.8522° E · Interactive Google Maps embed activates automatically when <code className="font-mono">VITE_GOOGLE_MAPS_API_KEY</code> is configured.
+                  Coordinates: 26.0029° N, 92.8522° E · Support Hours: Monday – Saturday, 9:30 AM – 6:00 PM IST.
                 </p>
               </div>
             )}

@@ -111,6 +111,60 @@ export function ToolShell({ tool, children }: ToolShellProps) {
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D172B] p-5 sm:p-6">
             {children}
           </div>
+
+          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D172B] p-5 sm:p-6 space-y-4">
+            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+              {lang === 'as' ? `${name} — কেনেকৈ ব্যৱহাৰ কৰিব` : `How to Use ${name}`}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              {lang === 'as'
+                ? `${name} (${catName}) হৈছে BLUEMOON CK ENTERPRISES-ৰ বিনামূলীয়া অনলাইন সঁজুলি। ${desc} মোবাইল আৰু কম্পিউটাৰ দুয়োটাতে দ্ৰুত আৰু নিৰ্ভৰযোগ্য ফলাফলৰ বাবে এই সঁজুলিটো নিৰ্মাণ কৰা হৈছে।`
+                : `${name} is a free online utility in our ${catName} collection at BLUEMOON CK ENTERPRISES. ${desc} Designed for fast performance on mobile and desktop browsers with clean, export-ready output.`}
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+              <div className="rounded-lg bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200/80 dark:border-slate-800 space-y-1">
+                <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                  {lang === 'as' ? '১. তথ্য বা ফাইল দিয়ক' : '1. Enter Input or Upload'}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {lang === 'as'
+                    ? 'ওপৰৰ ইনপুট অংশত আপোনাৰ টেক্সট, সংখ্যা বা ফাইল সংযোগ কৰি প্ৰয়োজনীয় বিকল্প বাছি লওক।'
+                    : 'Provide your text, numbers, or file directly inside the workspace above and adjust any options.'}
+                </p>
+              </div>
+              <div className="rounded-lg bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200/80 dark:border-slate-800 space-y-1">
+                <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                  {lang === 'as' ? '২. তাৎক্ষণিকভাৱে প্ৰচেছ কৰক' : '2. Run & Review Result'}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {tool.requiresAI
+                    ? lang === 'as'
+                      ? 'HTTPS-সুৰক্ষিত চাৰ্ভাৰৰ জৰিয়তে তাৎক্ষণিকভাৱে AI ফলাফল লাভ কৰক আৰু প্ৰয়োজন অনুসৰি সম্পাদনা কৰক।'
+                      : 'Requests run over secure HTTPS via our AI endpoint so API credentials never touch your browser.'
+                    : lang === 'as'
+                      ? 'সকলো গণনা আৰু ফাইল প্ৰচেছিং আপোনাৰ ব্ৰাউজাৰতেই সম্পন্ন হয় — কোনো ফাইল চাৰ্ভাৰত সংৰক্ষণ নহয়।'
+                      : 'All processing runs locally inside your browser for speed and complete privacy without uploading files.'}
+                </p>
+              </div>
+              <div className="rounded-lg bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200/80 dark:border-slate-800 space-y-1">
+                <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                  {lang === 'as' ? '৩. কপি বা ডাউনলোড কৰক' : '3. Copy, Print, or Export'}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {lang === 'as'
+                    ? 'ফলাফলটো এক ক্লিকতে কপি, প্ৰিণ্ট বা PDF/ফাইল হিচাপে ডাউনলোড কৰি ব্যৱহাৰ কৰক।'
+                    : 'Copy, print, or save your generated output cleanly for study, office, or business workflows.'}
+                </p>
+              </div>
+            </div>
+            {tool.keywords.length > 0 && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
+                {lang === 'as' ? 'মূল বিষয়: ' : 'Topics: '}
+                {tool.keywords.join(', ')}
+              </p>
+            )}
+          </section>
+
           <ShareBar title={name} description={desc} path={`/tool/${tool.slug}`} kind="tool" />
           <AffiliatePartnersSection context="tool" categoryId={tool.categoryId} />
         </div>
@@ -182,7 +236,7 @@ export function ToolShell({ tool, children }: ToolShellProps) {
           {!sidebarAd && sidebarAffiliate && (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D172B] p-4 space-y-3">
               <div className="flex items-center justify-between text-[11px] font-semibold text-blue-700 dark:text-blue-400">
-                <span>{lang === 'as' ? 'প্ৰম’শ্যনেল বিজ্ঞাপন · Affiliate' : 'Sponsored Ad · Partner'}</span>
+                <span>{lang === 'as' ? 'প্ৰস্তাৱিত সামগ্ৰী · Affiliate' : 'Partner Product · Affiliate'}</span>
                 <button
                   type="button"
                   onClick={() => navigate('/disclaimer')}
